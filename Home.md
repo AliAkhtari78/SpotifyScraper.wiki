@@ -73,4 +73,4 @@ SpotifyScraper is released under the MIT License. See [LICENSE](https://github.c
 
 ---
 
-*SpotifyScraper v2.0.0 - Last updated: January 2025*
+*SpotifyScraper v2.0.0 - Last updated: May 2025*
