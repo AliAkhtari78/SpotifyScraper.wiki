@@ -1,338 +1,426 @@
-# Frequently Asked Questions (FAQ)
+# Frequently Asked Questions
+
+Common questions and solutions for SpotifyScraper users.
+
+## Table of Contents
+
+- [General Questions](#general-questions)
+- [Installation Issues](#installation-issues)
+- [Usage Questions](#usage-questions)
+- [Error Solutions](#error-solutions)
+- [Performance & Optimization](#performance--optimization)
+- [Legal & Ethical](#legal--ethical)
 
 ## General Questions
 
 ### What is SpotifyScraper?
 
-SpotifyScraper is a Python library that extracts data from Spotify's web player without requiring API credentials. It can retrieve information about tracks, albums, artists, and playlists, as well as download preview MP3s and cover images.
+SpotifyScraper is a Python library that extracts data from Spotify's web player without requiring API authentication. It parses the web interface to provide structured metadata about tracks, albums, artists, and playlists.
 
 ### How is this different from the official Spotify API?
 
-| Feature | SpotifyScraper | Official Spotify API |
-|---------|----------------|---------------------|
-| Registration Required | No | Yes |
-| API Key Required | No | Yes |
-| Rate Limits | No formal limits | 180 requests/min |
-| Preview Downloads | Yes | No |
-| Cover Downloads | Yes | Limited |
-| Lyrics Access | Yes (with auth) | No |
-| Setup Complexity | Simple | Complex |
+| Feature | SpotifyScraper | Official API |
+|---------|---------------|--------------|
+| Authentication | Not required | Required |
+| Rate Limits | No official limits | Strict limits |
+| Data Access | Public data only | User-specific data |
+| Setup Time | Immediate | Registration needed |
+| Maintenance | May need updates | Stable interface |
 
-### Is SpotifyScraper legal to use?
+### What data can I extract?
 
-SpotifyScraper accesses publicly available web content. However, you should:
-- Respect Spotify's Terms of Service
-- Not use it for commercial purposes without permission
-- Be respectful with request frequency
-- Only use downloaded content for personal use
+- **Tracks**: Name, artists, album, duration, popularity, preview URL
+- **Albums**: All tracks, release date, cover art, artist info
+- **Artists**: Biography, genres, follower count, top tracks
+- **Playlists**: All tracks, owner info, description
+- **Media**: Cover images, 30-second preview clips
+- **Lyrics**: Available with authentication cookies
 
-### What Python versions are supported?
+### Do I need a Spotify account?
 
-SpotifyScraper supports Python 3.8 and above. We recommend using the latest stable Python version for best performance.
+No account is needed for basic functionality. However, some features (like lyrics) require authentication via cookies.
 
 ## Installation Issues
 
-### ImportError: No module named 'spotify_scraper'
+### Installation fails with pip
 
-**Problem:** Python can't find the installed package.
+**Problem**: `pip install spotifyscraper` fails
 
-**Solutions:**
-1. Ensure you installed it: `pip install spotifyscraper`
-2. Check you're in the right environment: `pip list | grep spotify`
-3. Try reinstalling: `pip install --force-reinstall spotifyscraper`
-
-### SSL Certificate errors during installation
-
-**Problem:** SSL verification fails when downloading packages.
-
-**Solutions:**
+**Solutions**:
 ```bash
-# Update certificates
-pip install --upgrade certifi
+# Upgrade pip first
+python -m pip install --upgrade pip
 
-# Or temporarily bypass (not recommended for production)
-pip install --trusted-host pypi.org --trusted-host files.pythonhosted.org spotifyscraper
-```
-
-### Permission denied errors
-
-**Problem:** No permission to install packages globally.
-
-**Solutions:**
-```bash
-# Install for current user only
+# Try with --user flag
 pip install --user spotifyscraper
 
-# Or use a virtual environment (recommended)
-python -m venv myenv
-source myenv/bin/activate  # On Windows: myenv\Scripts\activate
-pip install spotifyscraper
+# For specific Python version
+python3.9 -m pip install spotifyscraper
+
+# If behind proxy
+pip install --proxy http://proxy.server:port spotifyscraper
+```
+
+### Selenium browser issues
+
+**Problem**: "No module named 'selenium'" or browser errors
+
+**Solution**:
+```bash
+# Install with Selenium support
+pip install spotifyscraper[selenium]
+
+# Install browser driver
+# For Chrome
+pip install webdriver-manager
+
+# For Firefox
+# Download geckodriver manually
+```
+
+### Import errors
+
+**Problem**: `ImportError: cannot import name 'SpotifyClient'`
+
+**Solution**:
+```python
+# Correct import
+from spotify_scraper import SpotifyClient
+
+# NOT these:
+# from spotifyscraper import SpotifyClient  # Wrong package name
+# import spotify_scraper.SpotifyClient      # Wrong syntax
 ```
 
 ## Usage Questions
 
-### How do I get lyrics for tracks?
+### How do I get lyrics?
 
-Lyrics require authentication via Spotify cookies:
+Lyrics require authentication cookies:
 
 ```python
-# 1. Export cookies from your browser using a "cookies.txt" extension
-# 2. Use the cookie file with SpotifyClient
-client = SpotifyClient(cookie_file="spotify_cookies.txt")
+# 1. Export cookies from your browser (Netscape format)
+# 2. Use the cookie file
+client = SpotifyClient(cookie_file="cookies.txt")
 track = client.get_track_info_with_lyrics(track_url)
 print(track['lyrics'])
 ```
 
-### Why am I getting "No preview available"?
-
-Not all tracks on Spotify have preview URLs. This is a Spotify limitation, not a SpotifyScraper issue. Previews are typically available for:
-- Popular tracks
-- Tracks available in your region
-- Non-restricted content
-
-### How do I handle rate limiting?
-
-While SpotifyScraper doesn't enforce rate limits, Spotify might block excessive requests:
+### How do I download all tracks from a playlist?
 
 ```python
-import time
+from spotify_scraper.utils.common import SpotifyBulkOperations
 
-# Add delays between requests
-for url in urls:
-    data = client.get_track_info(url)
-    time.sleep(1)  # Wait 1 second between requests
+bulk = SpotifyBulkOperations()
+
+# Get playlist
+playlist = client.get_playlist_info(playlist_url)
+
+# Extract track URLs
+track_urls = []
+for item in playlist['tracks']:
+    if item['track'] and item['track'].get('id'):
+        track_urls.append(f"https://open.spotify.com/track/{item['track']['id']}")
+
+# Download all previews and covers
+results = bulk.batch_download(track_urls, output_dir="playlist_media/")
+print(f"Downloaded {results['successful']} items")
 ```
 
-### Can I download full songs?
+### Can I get user playlists or private data?
 
-No. SpotifyScraper can only download 30-second preview clips that Spotify makes publicly available. Full song downloads would violate copyright laws and Spotify's terms of service.
+No. SpotifyScraper only accesses publicly available data. It cannot:
+- Access private playlists
+- Get user listening history
+- Retrieve personal recommendations
+- Access saved/liked songs
 
-### How do I get high-quality cover images?
+### How do I handle large playlists?
+
+For playlists with many tracks, process in batches:
 
 ```python
-# Download largest available cover
-client.download_cover(
-    url,
-    quality_preference=["large", "medium", "small"]
-)
-
-# The actual resolution depends on what Spotify provides
-# Typically: large = 640x640, medium = 300x300, small = 64x64
+def process_large_playlist(playlist_url, batch_size=50):
+    playlist = client.get_playlist_info(playlist_url)
+    tracks = playlist['tracks']
+    
+    for i in range(0, len(tracks), batch_size):
+        batch = tracks[i:i + batch_size]
+        # Process batch
+        for item in batch:
+            # Your processing logic
+            pass
+        
+        # Add delay to avoid rate limiting
+        time.sleep(1)
 ```
 
-## Authentication Questions
-
-### How do I export Spotify cookies?
-
-1. Install a browser extension like "cookies.txt" or "Get cookies.txt"
-2. Log in to [Spotify Web Player](https://open.spotify.com)
-3. Click the extension and export cookies
-4. Save as `spotify_cookies.txt`
-5. Use with SpotifyClient: `client = SpotifyClient(cookie_file="spotify_cookies.txt")`
-
-### Which cookies are required?
-
-The most important cookie is `sp_t` (authentication token). Other useful cookies:
-- `sp_dc`: Device credentials
-- `sp_key`: Session key
-
-### My cookies aren't working
-
-Common issues:
-1. **Expired cookies**: Re-export from browser
-2. **Wrong format**: Ensure Netscape format (not JSON)
-3. **Incomplete export**: Make sure you're logged in when exporting
-4. **Region restrictions**: Some content is region-locked
-
-## Error Handling
+## Error Solutions
 
 ### URLError: Invalid Spotify URL
 
-**Problem:** The URL format is not recognized.
+**Problem**: URL validation fails
 
-**Solution:** Ensure you're using valid Spotify URLs:
+**Solution**:
 ```python
-# Valid formats:
-"https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6"
-"https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv"
-"spotify:track:6rqhFgbbKwnb9MLmUQDhG6"
+from spotify_scraper.utils.url import is_spotify_url, get_url_type
 
-# Invalid:
-"open.spotify.com/track/..."  # Missing https://
-"https://spotify.com/..."      # Wrong domain
+# Check URL validity
+if is_spotify_url(url):
+    url_type = get_url_type(url)
+    print(f"Valid {url_type} URL")
+else:
+    print("Invalid Spotify URL")
+
+# Supported URL formats:
+# https://open.spotify.com/track/ID
+# https://open.spotify.com/album/ID
+# https://open.spotify.com/artist/ID
+# https://open.spotify.com/playlist/ID
+# spotify:track:ID (URI format)
 ```
 
-### ScrapingError: Failed to extract data
+### NetworkError: Connection failed
 
-**Possible causes:**
-1. **Network issues**: Check your internet connection
-2. **Spotify changes**: The website structure might have changed
-3. **Rate limiting**: You're making too many requests
-4. **Region blocking**: Content not available in your region
+**Problem**: Network requests fail
 
-**Solutions:**
+**Solutions**:
 ```python
-# Use Selenium for dynamic content
-client = SpotifyClient(browser_type="selenium")
+# 1. Increase timeout
+config = Config(timeout=30, max_retries=5)
+client = SpotifyClient(config=config)
 
-# Add retry logic
-import time
+# 2. Use proxy
+config = Config(proxy="http://proxy:8080")
+
+# 3. Add retry logic
 for attempt in range(3):
     try:
         data = client.get_track_info(url)
         break
-    except ScrapingError:
+    except NetworkError:
         if attempt < 2:
-            time.sleep(2)
+            time.sleep(2 ** attempt)
         else:
             raise
 ```
 
-### MediaError: Failed to download
+### ParsingError: Failed to extract data
 
-**Common issues:**
-1. **No preview URL**: Track doesn't have a preview
-2. **Network timeout**: Slow connection
-3. **Disk space**: Insufficient storage
-4. **Permissions**: Can't write to directory
+**Problem**: Parser cannot find expected data
 
-**Solutions:**
+**Possible causes**:
+1. Spotify changed their HTML structure
+2. Page requires JavaScript rendering
+3. Geographic restrictions
+
+**Solutions**:
 ```python
-# Check for preview before downloading
-track = client.get_track_info(url)
+# Use Selenium for JavaScript content
+config = Config(browser_type="selenium")
+client = SpotifyClient(config=config)
+
+# Check library version
+import spotify_scraper
+print(spotify_scraper.__version__)
+# Update if outdated: pip install -U spotifyscraper
+```
+
+### Download fails silently
+
+**Problem**: `download_preview_mp3()` returns None
+
+**Common reasons**:
+1. Track has no preview available
+2. Geographic restrictions
+3. Network issues
+
+**Solution**:
+```python
+# Check if preview exists
+track = client.get_track_info(track_url)
 if track.get('preview_url'):
-    client.download_preview_mp3(url)
+    path = client.download_preview_mp3(track_url)
+    if path:
+        print(f"Downloaded to: {path}")
+    else:
+        print("Download failed")
 else:
-    print("No preview available")
-
-# Ensure directory exists and is writable
-import os
-os.makedirs("downloads", exist_ok=True)
+    print("No preview available for this track")
 ```
 
-## Performance Questions
+## Performance & Optimization
 
-### How can I make SpotifyScraper faster?
+### How can I speed up bulk operations?
 
-1. **Use requests backend** (default):
-   ```python
-   client = SpotifyClient(browser_type="requests")
-   ```
-
-2. **Reuse client instances**:
-   ```python
-   client = SpotifyClient()
-   for url in urls:
-       # Process multiple URLs with same client
-   client.close()
-   ```
-
-3. **Parallel processing** (be careful with rate limits):
-   ```python
-   from concurrent.futures import ThreadPoolExecutor
-   
-   def fetch_track(url):
-       return client.get_track_info(url)
-   
-   with ThreadPoolExecutor(max_workers=3) as executor:
-       results = list(executor.map(fetch_track, urls))
-   ```
-
-### Why is Selenium slower than requests?
-
-Selenium launches a full browser, which includes:
-- Loading all page resources (CSS, JS, images)
-- Executing JavaScript
-- Rendering the page
-
-Use Selenium only when necessary (for dynamic content).
-
-## Advanced Questions
-
-### Can I use SpotifyScraper in my web application?
-
-Yes, but consider:
-1. **Performance**: Web apps need fast response times
-2. **Caching**: Cache results to reduce Spotify requests
-3. **Rate limiting**: Implement your own rate limiting
-4. **Error handling**: Gracefully handle failures
-
-Example with Flask:
+1. **Reuse client instances**:
 ```python
-from flask import Flask, jsonify
-from spotify_scraper import SpotifyClient
-import redis
-import json
-
-app = Flask(__name__)
-cache = redis.Redis()
+# Good - reuse client
 client = SpotifyClient()
+for url in urls:
+    data = client.get_track_info(url)
 
-@app.route('/track/<track_id>')
-def get_track(track_id):
-    # Check cache first
-    cached = cache.get(f"track:{track_id}")
-    if cached:
-        return json.loads(cached)
-    
-    # Fetch from Spotify
-    try:
-        url = f"https://open.spotify.com/track/{track_id}"
-        data = client.get_track_info(url)
-        
-        # Cache for 1 hour
-        cache.setex(f"track:{track_id}", 3600, json.dumps(data))
-        return jsonify(data)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+# Bad - creates new client each time
+for url in urls:
+    client = SpotifyClient()
+    data = client.get_track_info(url)
+    client.close()
 ```
 
-### Can I contribute to SpotifyScraper?
+2. **Use parallel processing**:
+```python
+from concurrent.futures import ThreadPoolExecutor
 
-Yes! We welcome contributions:
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
+def process_url(url):
+    return client.get_track_info(url)
 
-See [CONTRIBUTING.md](https://github.com/AliAkhtari78/SpotifyScraper/blob/master/CONTRIBUTING.md) for details.
+with ThreadPoolExecutor(max_workers=5) as executor:
+    results = list(executor.map(process_url, urls))
+```
 
-### How do I report bugs?
+3. **Cache results**:
+```python
+import pickle
 
-1. Check if it's already reported: [GitHub Issues](https://github.com/AliAkhtari78/SpotifyScraper/issues)
-2. Create a new issue with:
-   - Python version
-   - SpotifyScraper version
-   - Full error traceback
-   - Minimal code to reproduce
-   - Expected vs actual behavior
+# Save results
+with open('cache.pkl', 'wb') as f:
+    pickle.dump(results, f)
+
+# Load from cache
+with open('cache.pkl', 'rb') as f:
+    results = pickle.load(f)
+```
+
+### Memory usage with large datasets
+
+For large operations, process data in streams:
+
+```python
+def process_playlist_stream(playlist_url):
+    playlist = client.get_playlist_info(playlist_url)
+    
+    # Process tracks one by one instead of loading all
+    for track in playlist['tracks']:
+        # Process track
+        yield {
+            'name': track['name'],
+            'artists': [a['name'] for a in track['artists']]
+        }
+        
+# Use generator
+for track_data in process_playlist_stream(url):
+    print(track_data)  # Processes one at a time
+```
+
+### Best browser choice?
+
+- **Use `requests` (default)** for:
+  - Most operations
+  - Better performance
+  - Lower resource usage
+  
+- **Use `selenium`** for:
+  - JavaScript-heavy pages
+  - When requests fails
+  - Debugging (non-headless mode)
+
+```python
+# Performance comparison
+import time
+
+# Requests (faster)
+start = time.time()
+client = SpotifyClient()
+data = client.get_track_info(url)
+print(f"Requests: {time.time() - start:.2f}s")
+
+# Selenium (slower but more reliable)
+start = time.time()
+config = Config(browser_type="selenium", headless=True)
+client = SpotifyClient(config=config)
+data = client.get_track_info(url)
+print(f"Selenium: {time.time() - start:.2f}s")
+```
+
+## Legal & Ethical
+
+### Is this legal?
+
+SpotifyScraper accesses only publicly available data. However:
+- Always respect Spotify's Terms of Service
+- Don't use for commercial purposes without permission
+- Respect rate limits and server resources
+- Give attribution when using Spotify data
+
+### Can I use this for commercial projects?
+
+You should:
+1. Review Spotify's Terms of Service
+2. Consider using the official API for commercial use
+3. Respect intellectual property rights
+4. Not redistribute copyrighted content
+
+### How do I use this responsibly?
+
+Best practices:
+```python
+# 1. Add delays between requests
+import time
+
+for url in urls:
+    data = client.get_track_info(url)
+    time.sleep(1)  # Be respectful
+
+# 2. Handle errors gracefully
+try:
+    data = client.get_track_info(url)
+except Exception as e:
+    logging.error(f"Failed: {e}")
+    # Don't retry immediately
+
+# 3. Cache results to avoid repeated requests
+# 4. Use official API when possible
+# 5. Don't overload servers
+```
+
+### What about copyright?
+
+- Metadata (titles, artists, etc.) is generally factual information
+- Preview clips are provided by Spotify for sampling
+- Lyrics may be copyrighted - use responsibly
+- Don't redistribute full songs or copyrighted content
 
 ## Troubleshooting Checklist
 
-When something doesn't work, check:
+When encountering issues:
 
-- [ ] Latest version installed: `pip install --upgrade spotifyscraper`
-- [ ] Valid Spotify URL format
-- [ ] Internet connection working
-- [ ] Not being rate limited (add delays)
-- [ ] Cookies valid and not expired (for features requiring auth)
-- [ ] Content available in your region
-- [ ] Sufficient disk space for downloads
-- [ ] Write permissions for download directory
-- [ ] No firewall/proxy blocking requests
+1. ✅ Check your internet connection
+2. ✅ Verify the URL is valid and accessible
+3. ✅ Update to the latest version: `pip install -U spotifyscraper`
+4. ✅ Try with Selenium if requests fails
+5. ✅ Check if the content is geo-restricted
+6. ✅ Look for similar issues on GitHub
+7. ✅ Enable debug logging for more details
 
-## Getting Help
+```python
+import logging
 
-If you can't find an answer here:
+# Enable debug logging
+logging.basicConfig(level=logging.DEBUG)
 
-1. **Documentation**: [Read the Docs](https://spotifyscraper.readthedocs.io/)
-2. **Examples**: Check the [Examples page](Examples)
-3. **Issues**: Search [GitHub Issues](https://github.com/AliAkhtari78/SpotifyScraper/issues)
-4. **Discussions**: Join [GitHub Discussions](https://github.com/AliAkhtari78/SpotifyScraper/discussions)
+# Now run your code - you'll see detailed logs
+client = SpotifyClient()
+```
 
-Remember to provide:
-- Clear description of the problem
-- Code that reproduces the issue
-- Full error messages
-- Your environment details
+## Still Need Help?
+
+- 📖 Check the [full documentation](https://spotifyscraper.readthedocs.io)
+- 🐛 Report issues on [GitHub](https://github.com/AliAkhtari78/SpotifyScraper/issues)
+- 💬 Search existing issues for solutions
+- 📧 Contact: aliakhtari78@hotmail.com
+
+Remember to include:
+- Python version
+- SpotifyScraper version
+- Full error traceback
+- Minimal code to reproduce the issue

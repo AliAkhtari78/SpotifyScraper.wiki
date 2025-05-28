@@ -1,493 +1,460 @@
 # API Reference
 
-Complete reference for the SpotifyScraper API.
+Comprehensive reference for all SpotifyScraper classes and methods.
+
+## Table of Contents
+
+- [SpotifyClient](#spotifyclient)
+- [Configuration](#configuration)
+- [Bulk Operations](#bulk-operations)
+- [Data Models](#data-models)
+- [Exceptions](#exceptions)
+- [Utility Functions](#utility-functions)
 
 ## SpotifyClient
 
-The main client class for interacting with Spotify.
+The main interface for interacting with Spotify's web player.
 
-### Constructor
-
-```python
-SpotifyClient(
-    cookie_file: Optional[str] = None,
-    cookies: Optional[Dict[str, str]] = None,
-    headers: Optional[Dict[str, str]] = None,
-    proxy: Optional[Dict[str, str]] = None,
-    browser_type: str = "requests",
-    log_level: str = "INFO",
-    log_file: Optional[str] = None
-)
-```
-
-#### Parameters
-
-- **cookie_file** (*str, optional*): Path to cookies.txt file for authentication
-- **cookies** (*dict, optional*): Cookie dictionary for authentication
-- **headers** (*dict, optional*): Custom HTTP headers
-- **proxy** (*dict, optional*): Proxy configuration
-- **browser_type** (*str*): Browser backend - "requests", "selenium", or "auto"
-- **log_level** (*str*): Logging level - "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
-- **log_file** (*str, optional*): Path to log file
-
-#### Example
+### Initialization
 
 ```python
-# Basic client
+from spotify_scraper import SpotifyClient
+
+# Basic initialization
 client = SpotifyClient()
 
-# With authentication
-client = SpotifyClient(cookie_file="spotify_cookies.txt")
-
 # With custom configuration
-client = SpotifyClient(
+from spotify_scraper.core.config import Config
+
+config = Config(
     browser_type="selenium",
-    proxy={"https": "https://proxy.example.com:8080"},
-    log_level="DEBUG"
+    headless=True,
+    timeout=30
 )
+client = SpotifyClient(config=config)
+
+# With authentication
+client = SpotifyClient(cookie_file="cookies.txt")
 ```
 
 ### Methods
 
-#### get_track_info
+#### `get_track_info(url: str) -> Dict[str, Any]`
 
-Extract information from a Spotify track URL.
+Extract track metadata.
 
-```python
-get_track_info(url: str) -> Dict[str, Any]
-```
-
-**Parameters:**
-- **url** (*str*): Spotify track URL
-
-**Returns:** Dictionary containing:
-- `id`: Spotify track ID
-- `name`: Track title
-- `artists`: List of artist objects
-- `album`: Album object with images
-- `duration_ms`: Duration in milliseconds
-- `explicit`: Explicit content flag
-- `preview_url`: 30-second preview URL
-- `popularity`: Popularity score (0-100)
-
-**Example:**
 ```python
 track = client.get_track_info("https://open.spotify.com/track/...")
-print(f"{track['name']} - {track['duration_ms'] / 1000:.1f}s")
+
+# Returns:
+{
+    "id": "track_id",
+    "name": "Track Name",
+    "artists": [{"name": "Artist", "id": "artist_id"}],
+    "album": {"name": "Album", "id": "album_id"},
+    "duration_ms": 240000,
+    "popularity": 75,
+    "preview_url": "https://...",
+    "explicit": False
+}
 ```
 
-#### get_track_lyrics
+#### `get_album_info(url: str) -> Dict[str, Any]`
 
-Get lyrics for a Spotify track (requires authentication).
+Extract album metadata with all tracks.
 
-```python
-get_track_lyrics(url: str, require_auth: bool = True) -> Optional[str]
-```
-
-**Parameters:**
-- **url** (*str*): Spotify track URL
-- **require_auth** (*bool*): Whether to require authentication
-
-**Returns:** Lyrics text or None if unavailable
-
-**Example:**
-```python
-lyrics = client.get_track_lyrics(track_url)
-if lyrics:
-    print(lyrics)
-```
-
-#### get_track_info_with_lyrics
-
-Get track information and lyrics in one call.
-
-```python
-get_track_info_with_lyrics(
-    url: str, 
-    require_lyrics_auth: bool = True
-) -> Dict[str, Any]
-```
-
-**Parameters:**
-- **url** (*str*): Spotify track URL
-- **require_lyrics_auth** (*bool*): Whether to require auth for lyrics
-
-**Returns:** Track info dictionary with additional `lyrics` field
-
-#### get_album_info
-
-Extract information from a Spotify album URL.
-
-```python
-get_album_info(url: str) -> Dict[str, Any]
-```
-
-**Parameters:**
-- **url** (*str*): Spotify album URL
-
-**Returns:** Dictionary containing:
-- `id`: Spotify album ID
-- `name`: Album name
-- `artists`: List of artist objects
-- `release_date`: Release date (YYYY-MM-DD)
-- `total_tracks`: Number of tracks
-- `tracks`: Track listing
-- `images`: Cover art in various sizes
-- `label`: Record label
-
-**Example:**
 ```python
 album = client.get_album_info("https://open.spotify.com/album/...")
-print(f"{album['name']} ({album['total_tracks']} tracks)")
+
+# Returns:
+{
+    "id": "album_id",
+    "name": "Album Name",
+    "artists": [{"name": "Artist", "id": "artist_id"}],
+    "release_date": "2023-01-01",
+    "total_tracks": 12,
+    "tracks": {"items": [...]},
+    "images": [{"url": "...", "height": 640, "width": 640}]
+}
 ```
 
-#### get_artist_info
+#### `get_artist_info(url: str) -> Dict[str, Any]`
 
-Extract information from a Spotify artist URL.
+Extract artist metadata.
 
-```python
-get_artist_info(url: str) -> Dict[str, Any]
-```
-
-**Parameters:**
-- **url** (*str*): Spotify artist URL
-
-**Returns:** Dictionary containing:
-- `id`: Spotify artist ID
-- `name`: Artist name
-- `genres`: List of genres
-- `popularity`: Popularity score
-- `followers`: Follower count
-- `images`: Artist images
-- `top_tracks`: Popular tracks
-- `related_artists`: Similar artists
-
-**Example:**
 ```python
 artist = client.get_artist_info("https://open.spotify.com/artist/...")
-print(f"{artist['name']} - {artist['followers']['total']:,} followers")
+
+# Returns:
+{
+    "id": "artist_id",
+    "name": "Artist Name",
+    "genres": ["genre1", "genre2"],
+    "followers": {"total": 1000000},
+    "popularity": 80,
+    "images": [{"url": "...", "height": 640, "width": 640}],
+    "top_tracks": [...]
+}
 ```
 
-#### get_playlist_info
+#### `get_playlist_info(url: str) -> Dict[str, Any]`
 
-Extract information from a Spotify playlist URL.
+Extract playlist metadata with all tracks.
 
-```python
-get_playlist_info(url: str) -> Dict[str, Any]
-```
-
-**Parameters:**
-- **url** (*str*): Spotify playlist URL
-
-**Returns:** Dictionary containing:
-- `id`: Spotify playlist ID
-- `name`: Playlist name
-- `description`: Playlist description
-- `owner`: Owner information
-- `tracks`: Track listing with total count
-- `public`: Public status
-- `collaborative`: Collaborative status
-
-**Example:**
 ```python
 playlist = client.get_playlist_info("https://open.spotify.com/playlist/...")
-print(f"{playlist['name']} by {playlist['owner']['display_name']}")
+
+# Returns:
+{
+    "id": "playlist_id",
+    "name": "Playlist Name",
+    "owner": {"display_name": "Owner Name"},
+    "tracks": {"total": 50, "items": [...]},
+    "public": True,
+    "collaborative": False,
+    "description": "Playlist description"
+}
 ```
 
-#### get_all_info
+#### `download_preview_mp3(url: str, output_dir: str = ".") -> Optional[str]`
 
-Automatically detect URL type and extract information.
-
-```python
-get_all_info(url: str) -> Dict[str, Any]
-```
-
-**Parameters:**
-- **url** (*str*): Any Spotify URL
-
-**Returns:** Appropriate data based on URL type
-
-**Example:**
-```python
-# Works with any URL type
-info = client.get_all_info(spotify_url)
-print(f"{info['type']}: {info['name']}")
-```
-
-#### download_cover
-
-Download cover image from any Spotify entity.
+Download 30-second preview clip.
 
 ```python
-download_cover(
-    url: str,
-    path: Union[str, Path] = "",
-    filename: Optional[str] = None,
-    quality_preference: Optional[List[str]] = None
-) -> Optional[str]
-```
+# Download with automatic naming
+path = client.download_preview_mp3(track_url)
 
-**Parameters:**
-- **url** (*str*): Spotify URL
-- **path** (*str/Path*): Directory to save image
-- **filename** (*str, optional*): Custom filename (without extension)
-- **quality_preference** (*list, optional*): Size preferences ["large", "medium", "small"]
+# Download to specific directory
+path = client.download_preview_mp3(track_url, output_dir="previews/")
 
-**Returns:** Path to downloaded file or None
-
-**Example:**
-```python
-cover_path = client.download_cover(
-    album_url,
-    path="covers/",
-    filename="album_cover"
+# Download with custom filename
+path = client.download_preview_mp3(
+    track_url, 
+    output_dir="previews/",
+    filename="my_track"
 )
 ```
 
-#### download_preview_mp3
+#### `download_cover(url: str, output_dir: str = ".") -> Optional[str]`
 
-Download 30-second preview MP3 from a track.
+Download album cover art.
 
 ```python
-download_preview_mp3(
-    url: str, 
-    path: str = "", 
-    with_cover: bool = False
-) -> str
-```
+# Download cover
+path = client.download_cover(track_url, output_dir="covers/")
 
-**Parameters:**
-- **url** (*str*): Spotify track URL
-- **path** (*str*): Directory to save MP3
-- **with_cover** (*bool*): Embed cover art in MP3
-
-**Returns:** Path to downloaded MP3 file
-
-**Example:**
-```python
-mp3_path = client.download_preview_mp3(
+# Specify image size preference
+path = client.download_cover(
     track_url,
-    path="previews/",
-    with_cover=True
+    output_dir="covers/",
+    size_preference="large"  # "small", "medium", "large"
 )
 ```
 
-#### close
+#### `get_track_lyrics(url: str) -> Optional[str]`
 
-Close the client and release resources.
+Get track lyrics (requires authentication).
 
 ```python
-close() -> None
+# Requires cookie authentication
+client = SpotifyClient(cookie_file="cookies.txt")
+lyrics = client.get_track_lyrics(track_url)
 ```
 
-**Example:**
+## Configuration
+
+### Config Class
+
 ```python
-client.close()
+from spotify_scraper.core.config import Config
+
+config = Config(
+    # Browser settings
+    browser_type="requests",  # "requests" or "selenium"
+    headless=True,           # For Selenium only
+    
+    # Request settings
+    timeout=20,              # Request timeout in seconds
+    max_retries=3,           # Number of retry attempts
+    retry_delay=1.0,         # Delay between retries
+    
+    # User agent
+    user_agent="custom-agent",  # Custom user agent string
+    
+    # Proxy settings
+    proxy="http://proxy:8080",  # Proxy URL
+    
+    # Cookie file
+    cookie_file="cookies.txt"   # Path to Netscape cookie file
+)
 ```
 
-## Utility Functions
+## Bulk Operations
 
-### URL Validation and Parsing
+### SpotifyBulkOperations Class
 
 ```python
-from spotify_scraper import is_spotify_url, extract_id, get_url_type
+from spotify_scraper.utils.common import SpotifyBulkOperations
 
-# Check if URL is valid
-is_spotify_url("https://open.spotify.com/track/...")  # True
+bulk = SpotifyBulkOperations(client=None)  # Creates new client if None
+```
 
-# Extract Spotify ID
-extract_id("https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6")  # "6rqhFgbbKwnb9MLmUQDhG6"
+#### `process_urls(urls: List[str], operation: str = "info") -> Dict[str, Any]`
 
-# Get URL type
-get_url_type("https://open.spotify.com/album/...")  # "album"
+Process multiple URLs efficiently.
+
+```python
+urls = [
+    "https://open.spotify.com/track/...",
+    "https://open.spotify.com/album/...",
+    "https://open.spotify.com/playlist/..."
+]
+
+# Get information
+results = bulk.process_urls(urls, operation="info")
+
+# Download media
+results = bulk.process_urls(urls, operation="download", output_dir="media/")
+
+# Both info and downloads
+results = bulk.process_urls(urls, operation="both", output_dir="output/")
+```
+
+#### `export_to_json(data: Dict, output_file: str) -> Path`
+
+Export results to JSON.
+
+```python
+path = bulk.export_to_json(results, "output.json")
+```
+
+#### `export_to_csv(data: Dict, output_file: str) -> Path`
+
+Export results to CSV.
+
+```python
+path = bulk.export_to_csv(results, "output.csv")
+```
+
+#### `batch_download(urls: List[str], output_dir: str) -> Dict[str, Any]`
+
+Batch download media files.
+
+```python
+results = bulk.batch_download(
+    urls,
+    output_dir="downloads/",
+    media_types=["audio", "cover"],
+    skip_errors=True
+)
+```
+
+## Data Models
+
+### Track Data
+
+```python
+TrackData = {
+    "id": str,
+    "name": str,
+    "uri": str,
+    "duration_ms": int,
+    "popularity": int,
+    "preview_url": Optional[str],
+    "explicit": bool,
+    "is_playable": bool,
+    "artists": List[ArtistData],
+    "album": AlbumData,
+    "lyrics": Optional[str]  # If requested
+}
+```
+
+### Album Data
+
+```python
+AlbumData = {
+    "id": str,
+    "name": str,
+    "uri": str,
+    "release_date": str,
+    "total_tracks": int,
+    "album_type": str,
+    "artists": List[ArtistData],
+    "images": List[ImageData],
+    "tracks": {"items": List[TrackData]}
+}
+```
+
+### Artist Data
+
+```python
+ArtistData = {
+    "id": str,
+    "name": str,
+    "uri": str,
+    "genres": List[str],
+    "popularity": int,
+    "followers": {"total": int},
+    "images": List[ImageData],
+    "top_tracks": List[TrackData]  # If available
+}
+```
+
+### Playlist Data
+
+```python
+PlaylistData = {
+    "id": str,
+    "name": str,
+    "uri": str,
+    "public": bool,
+    "collaborative": bool,
+    "description": str,
+    "owner": {"display_name": str},
+    "followers": {"total": int},
+    "images": List[ImageData],
+    "tracks": {
+        "total": int,
+        "items": List[{"track": TrackData}]
+    }
+}
 ```
 
 ## Exceptions
 
-### URLError
-
-Raised when an invalid Spotify URL is provided.
+All exceptions inherit from `SpotifyScraperError`.
 
 ```python
-from spotify_scraper.core.exceptions import URLError
+from spotify_scraper.core.exceptions import (
+    SpotifyScraperError,    # Base exception
+    URLError,               # Invalid URL format
+    NetworkError,           # Network/connection issues
+    ParsingError,           # HTML/JSON parsing failed
+    ExtractionError,        # Data extraction failed
+    AuthenticationError,    # Cookie/auth issues
+    BrowserError,           # Browser-specific errors
+    MediaError,             # Download failures
+    ConfigurationError      # Invalid configuration
+)
+```
 
+### Exception Handling
+
+```python
 try:
-    client.get_track_info("invalid_url")
+    track = client.get_track_info(url)
 except URLError as e:
     print(f"Invalid URL: {e}")
+except NetworkError as e:
+    print(f"Network error: {e}")
+except SpotifyScraperError as e:
+    print(f"General error: {e}")
 ```
 
-### ScrapingError
+## Utility Functions
 
-Raised when data extraction fails.
+### URL Utilities
 
 ```python
-from spotify_scraper.core.exceptions import ScrapingError
-
-try:
-    client.get_track_info(url)
-except ScrapingError as e:
-    print(f"Extraction failed: {e}")
-```
-
-### AuthenticationError
-
-Raised when authentication is required but not provided.
-
-```python
-from spotify_scraper.core.exceptions import AuthenticationError
-
-try:
-    client.get_track_lyrics(url)
-except AuthenticationError as e:
-    print(f"Authentication required: {e}")
-```
-
-### MediaError
-
-Raised when media download fails.
-
-```python
-from spotify_scraper.core.exceptions import MediaError
-
-try:
-    client.download_preview_mp3(url)
-except MediaError as e:
-    print(f"Download failed: {e}")
-```
-
-## Authentication
-
-### Getting Spotify Cookies
-
-1. Install a browser extension like "cookies.txt"
-2. Log in to Spotify Web Player
-3. Export cookies to a file
-4. Use with SpotifyClient:
-
-```python
-client = SpotifyClient(cookie_file="spotify_cookies.txt")
-```
-
-### Cookie Format
-
-The cookies.txt file should be in Netscape format:
-```
-# Netscape HTTP Cookie File
-.spotify.com    TRUE    /    TRUE    1234567890    sp_t    auth_token_value
-```
-
-## Browser Backends
-
-### requests (Default)
-
-- Lightweight and fast
-- No JavaScript support
-- Suitable for most use cases
-
-```python
-client = SpotifyClient(browser_type="requests")
-```
-
-### selenium
-
-- Full browser with JavaScript support
-- Slower but more reliable for dynamic content
-- Requires WebDriver installation
-
-```python
-client = SpotifyClient(browser_type="selenium")
-```
-
-### auto
-
-- Automatically selects appropriate backend
-- Starts with requests, falls back to selenium if needed
-
-```python
-client = SpotifyClient(browser_type="auto")
-```
-
-## Response Format
-
-### Common Fields
-
-All entity types include:
-- `id`: Spotify ID
-- `name`: Entity name
-- `type`: Entity type (track, album, artist, playlist)
-- `uri`: Spotify URI
-- `external_urls`: External URLs including Spotify
-
-### Track Object
-
-```json
-{
-    "id": "6rqhFgbbKwnb9MLmUQDhG6",
-    "name": "Bohemian Rhapsody",
-    "artists": [
-        {
-            "id": "1dfeR4HaWDbWqFHLkxsg1d",
-            "name": "Queen"
-        }
-    ],
-    "album": {
-        "id": "4LH4d3cOWNNsVw41Gqt2kv",
-        "name": "A Night at the Opera",
-        "images": [...]
-    },
-    "duration_ms": 354947,
-    "preview_url": "https://p.scdn.co/mp3-preview/...",
-    "explicit": false,
-    "popularity": 89
-}
-```
-
-### Album Object
-
-```json
-{
-    "id": "4LH4d3cOWNNsVw41Gqt2kv",
-    "name": "A Night at the Opera",
-    "artists": [...],
-    "release_date": "1975-11-21",
-    "total_tracks": 12,
-    "tracks": {
-        "items": [...]
-    },
-    "images": [...],
-    "label": "EMI"
-}
-```
-
-## Rate Limiting
-
-SpotifyScraper doesn't enforce rate limits, but be considerate:
-
-```python
-import time
-
-urls = [...]  # List of URLs
-for url in urls:
-    info = client.get_track_info(url)
-    time.sleep(1)  # Add delay between requests
-```
-
-## Logging
-
-Configure logging for debugging:
-
-```python
-# Set log level
-client = SpotifyClient(log_level="DEBUG")
-
-# Log to file
-client = SpotifyClient(
-    log_level="INFO",
-    log_file="spotify_scraper.log"
+from spotify_scraper.utils.url import (
+    is_spotify_url,
+    extract_id,
+    get_url_type,
+    convert_to_embed_url
 )
 
-# Custom logging
-import logging
-logging.getLogger("spotify_scraper").setLevel(logging.DEBUG)
+# Validate URL
+if is_spotify_url(url):
+    # Extract ID
+    item_id = extract_id(url)
+    
+    # Get type
+    url_type = get_url_type(url)  # "track", "album", etc.
+    
+    # Convert to embed URL
+    embed_url = convert_to_embed_url(url)
 ```
+
+### Data Analysis
+
+```python
+from spotify_scraper.utils.common import SpotifyDataAnalyzer
+
+analyzer = SpotifyDataAnalyzer()
+
+# Analyze playlist
+analysis = analyzer.analyze_playlist(playlist_data)
+
+# Compare playlists
+comparison = analyzer.compare_playlists(playlist1, playlist2)
+```
+
+### Data Formatting
+
+```python
+from spotify_scraper.utils.common import SpotifyDataFormatter
+
+formatter = SpotifyDataFormatter()
+
+# Format as text
+summary = formatter.format_track_summary(track_data)
+
+# Format as markdown
+markdown = formatter.format_playlist_markdown(playlist_data)
+
+# Export to M3U
+formatter.export_to_m3u(tracks, "playlist.m3u")
+```
+
+## Advanced Usage
+
+### Custom Headers
+
+```python
+config = Config()
+config.headers = {
+    "Accept-Language": "en-US,en;q=0.9",
+    "Custom-Header": "value"
+}
+client = SpotifyClient(config=config)
+```
+
+### Session Management
+
+```python
+# Reuse session across requests
+client = SpotifyClient()
+
+# Process multiple items
+for url in urls:
+    data = client.get_track_info(url)
+    # Session is reused
+
+# Always close when done
+client.close()
+```
+
+### Context Manager
+
+```python
+from spotify_scraper import SpotifyClient
+
+# Automatic cleanup with context manager
+with SpotifyClient() as client:
+    track = client.get_track_info(url)
+    # Client closes automatically
+```
+
+## Performance Tips
+
+1. **Reuse clients** - Create once, use multiple times
+2. **Use bulk operations** - Process multiple URLs together
+3. **Enable caching** - Avoid redundant requests
+4. **Choose appropriate browser** - Use requests when possible
+5. **Handle errors gracefully** - Implement retry logic
+
+## See Also
+
+- [Examples](Examples.md) - More code examples
+- [FAQ](FAQ.md) - Common questions
+- [GitHub Repository](https://github.com/AliAkhtari78/SpotifyScraper)

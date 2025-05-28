@@ -1,733 +1,571 @@
 # Examples
 
-This page contains comprehensive examples demonstrating various SpotifyScraper use cases.
+Real-world examples demonstrating SpotifyScraper capabilities.
 
 ## Table of Contents
 
-1. [Basic Examples](#basic-examples)
-2. [Authentication Examples](#authentication-examples)
-3. [Batch Processing](#batch-processing)
-4. [Error Handling](#error-handling)
-5. [Media Downloads](#media-downloads)
-6. [Advanced Use Cases](#advanced-use-cases)
-7. [CLI Examples](#cli-examples)
+- [Basic Operations](#basic-operations)
+- [Bulk Processing](#bulk-processing)
+- [Data Export](#data-export)
+- [Analysis & Statistics](#analysis--statistics)
+- [Media Downloads](#media-downloads)
+- [Error Handling](#error-handling)
+- [Advanced Patterns](#advanced-patterns)
 
-## Basic Examples
+## Basic Operations
 
-### Simple Track Extraction
+### Extract and Display Track Information
 
 ```python
 from spotify_scraper import SpotifyClient
 
-# Create client
+# Initialize client
 client = SpotifyClient()
 
-# Extract track info
-track_url = "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6"
+# Get track information
+track_url = "https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh"
 track = client.get_track_info(track_url)
 
-# Display information
+# Display formatted information
 print(f"Track: {track['name']}")
-print(f"Artist: {', '.join([a['name'] for a in track['artists']])}")
+print(f"Artist(s): {', '.join(a['name'] for a in track['artists'])}")
 print(f"Album: {track['album']['name']}")
-print(f"Duration: {track['duration_ms'] / 60000:.2f} minutes")
-print(f"Preview URL: {track.get('preview_url', 'Not available')}")
+print(f"Released: {track['album']['release_date']}")
+print(f"Duration: {track['duration_ms'] // 60000}:{(track['duration_ms'] % 60000) // 1000:02d}")
+print(f"Explicit: {'Yes' if track.get('is_explicit', False) else 'No'}")
 
-# Clean up
+if track.get('preview_url'):
+    print(f"Preview available: {track['preview_url']}")
+
 client.close()
 ```
 
-### Working with Albums
+### Get Complete Album with Tracks
 
 ```python
-from spotify_scraper import SpotifyClient
-
-client = SpotifyClient()
-
 # Get album information
-album_url = "https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv"
+album_url = "https://open.spotify.com/album/0JGOiO34nwfUdDrD612dOp"
 album = client.get_album_info(album_url)
 
-print(f"Album: {album['name']}")
+print(f"\nAlbum: {album['name']}")
 print(f"Artist: {album['artists'][0]['name']}")
-print(f"Release Date: {album['release_date']}")
-print(f"Label: {album.get('label', 'Unknown')}")
-print(f"\nTracklist ({album['total_tracks']} tracks):")
+print(f"Released: {album.get('release_date', 'N/A')}")
+print(f"Total tracks: {album['total_tracks']}")
 
-# List all tracks with duration
-total_duration = 0
-for i, track in enumerate(album['tracks']['items'], 1):
-    duration_sec = track['duration_ms'] / 1000
-    total_duration += duration_sec
-    print(f"{i:2d}. {track['name']} - {duration_sec // 60:.0f}:{duration_sec % 60:02.0f}")
-
-print(f"\nTotal Duration: {total_duration // 60:.0f}:{total_duration % 60:02.0f}")
-
-client.close()
+# List all tracks
+print("\nTracklist:")
+for i, item in enumerate(album['tracks'], 1):
+    duration = item['duration_ms'] // 1000
+    print(f"{i:2d}. {item['name']} ({duration // 60}:{duration % 60:02d})")
 ```
 
-### Artist Analysis
+## Bulk Processing
+
+### Process Multiple URLs from File
 
 ```python
-from spotify_scraper import SpotifyClient
+from spotify_scraper.utils.common import SpotifyBulkOperations
 
-client = SpotifyClient()
+# Read URLs from file
+with open('spotify_urls.txt', 'r') as f:
+    urls = [line.strip() for line in f if line.strip()]
 
-# Get artist information
-artist_url = "https://open.spotify.com/artist/1dfeR4HaWDbWqFHLkxsg1d"
-artist = client.get_artist_info(artist_url)
+# Process all URLs
+bulk = SpotifyBulkOperations()
+results = bulk.process_urls(urls, operation="info")
 
-print(f"Artist: {artist['name']}")
-print(f"Genres: {', '.join(artist.get('genres', []))}")
-print(f"Followers: {artist['followers']['total']:,}")
-print(f"Popularity: {artist['popularity']}/100")
+# Save results
+bulk.export_to_json(results, "spotify_data.json")
 
-# Top tracks
-if 'top_tracks' in artist:
-    print(f"\nTop Tracks:")
-    for i, track in enumerate(artist['top_tracks'][:5], 1):
-        print(f"{i}. {track['name']}")
-
-# Related artists
-if 'related_artists' in artist:
-    print(f"\nRelated Artists:")
-    for related in artist['related_artists'][:5]:
-        print(f"- {related['name']}")
-
-client.close()
+# Summary
+print(f"Processed: {results['processed']}")
+print(f"Failed: {results['failed']}")
 ```
 
-### Playlist Explorer
+### Extract URLs from Text
 
 ```python
-from spotify_scraper import SpotifyClient
+# Extract Spotify URLs from any text
+text = """
+Check out these tracks:
+- https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh
+- One More Time by Daft Punk
+- spotify:track:5W3cjX2J3tjhG8zb6u0qHn
+- Also this album: https://open.spotify.com/album/0JGOiO34nwfUdDrD612dOp
+"""
 
-client = SpotifyClient()
+bulk = SpotifyBulkOperations()
+urls = bulk.extract_urls_from_text(text)
 
-# Get playlist information
+print(f"Found {len(urls)} Spotify URLs:")
+for url in urls:
+    print(f"- {url}")
+```
+
+## Data Export
+
+### Export Playlist to Multiple Formats
+
+```python
+import json
+import csv
+from spotify_scraper.utils.common import SpotifyDataFormatter
+
+# Get playlist
 playlist_url = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
 playlist = client.get_playlist_info(playlist_url)
 
-print(f"Playlist: {playlist['name']}")
-print(f"Created by: {playlist['owner']['display_name']}")
-print(f"Description: {playlist.get('description', 'No description')}")
-print(f"Total Tracks: {playlist['tracks']['total']}")
+# 1. Export as JSON
+with open('playlist.json', 'w', encoding='utf-8') as f:
+    json.dump(playlist, f, indent=2, ensure_ascii=False)
 
-# Calculate total duration
-total_ms = sum(track['track']['duration_ms'] for track in playlist['tracks']['items'])
-hours = total_ms // 3600000
-minutes = (total_ms % 3600000) // 60000
+# 2. Export as CSV
+with open('playlist_tracks.csv', 'w', newline='', encoding='utf-8') as f:
+    writer = csv.writer(f)
+    writer.writerow(['Position', 'Title', 'Artist(s)', 'Album', 'Duration', 'Added Date'])
+    
+    for i, item in enumerate(playlist['tracks'], 1):
+        track = item['track']
+        writer.writerow([
+            i,
+            track['name'],
+            ', '.join(a['name'] for a in track['artists']),
+            track['album']['name'],
+            f"{track['duration_ms'] // 60000}:{(track['duration_ms'] % 60000) // 1000:02d}",
+            item.get('added_at', 'N/A')
+        ])
 
-print(f"Total Duration: {hours}h {minutes}m")
+# 3. Export as Markdown
+formatter = SpotifyDataFormatter()
+markdown = formatter.format_playlist_markdown(playlist)
+with open('playlist.md', 'w', encoding='utf-8') as f:
+    f.write(markdown)
 
-# Show first 10 tracks
-print("\nFirst 10 tracks:")
-for i, item in enumerate(playlist['tracks']['items'][:10], 1):
-    track = item['track']
-    artists = ', '.join([a['name'] for a in track['artists']])
-    print(f"{i:2d}. {track['name']} - {artists}")
+# 4. Export as M3U playlist
+tracks = [item['track'] for item in playlist['tracks']]
+formatter.export_to_m3u(tracks, 'playlist.m3u')
 
-client.close()
+print(f"Exported playlist '{playlist['name']}' to multiple formats")
 ```
 
-## Authentication Examples
-
-### Using Cookie File
+### Create Dataset from Artist Discography
 
 ```python
-from spotify_scraper import SpotifyClient
-from spotify_scraper.core.exceptions import AuthenticationError
+# Get all albums from an artist
+artist_url = "https://open.spotify.com/artist/3fMbdgg4jU18AjLCKBhRSm"
+artist = client.get_artist_info(artist_url)
 
-# Create authenticated client
-client = SpotifyClient(cookie_file="spotify_cookies.txt")
+all_tracks = []
 
-track_url = "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6"
+# Note: This example shows the concept - full discography requires additional API calls
+print(f"Creating dataset for {artist['name']}...")
 
-try:
-    # Get track with lyrics
-    track = client.get_track_info_with_lyrics(track_url)
-    
-    print(f"Track: {track['name']}")
-    print(f"Artist: {track['artists'][0]['name']}")
-    
-    if track.get('lyrics'):
-        print("\nLyrics:")
-        print("-" * 50)
-        print(track['lyrics'])
-    else:
-        print("\nNo lyrics available for this track")
-        
-except AuthenticationError as e:
-    print(f"Authentication failed: {e}")
-    print("Please check your cookie file")
-
-client.close()
-```
-
-### Using Cookie Dictionary
-
-```python
-from spotify_scraper import SpotifyClient
-
-# Using cookies directly
-cookies = {
-    "sp_t": "your_auth_token_here",
-    "sp_dc": "your_dc_token_here"
+# Export to structured dataset
+dataset = {
+    "artist": {
+        "name": artist['name'],
+        "genres": artist.get('genres', []),
+        "popularity": artist.get('popularity', 'N/A'),
+        "followers": artist.get('followers', {}).get('total', 'N/A')
+    },
+    "tracks": all_tracks,
+    "generated_at": datetime.now().isoformat()
 }
 
-client = SpotifyClient(cookies=cookies)
-
-# Now you can access lyrics
-track = client.get_track_info_with_lyrics(track_url)
+with open(f"{artist['name']}_dataset.json", 'w', encoding='utf-8') as f:
+    json.dump(dataset, f, indent=2, ensure_ascii=False)
 ```
 
-## Batch Processing
+## Analysis & Statistics
 
-### Process Multiple Tracks
+### Analyze Playlist Composition
 
 ```python
-from spotify_scraper import SpotifyClient
-import time
-import csv
+from spotify_scraper.utils.common import SpotifyDataAnalyzer
 
-# List of track URLs
-track_urls = [
-    "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6",
-    "https://open.spotify.com/track/3n3Ppam7vgaVa1iaRUc9Lp",
-    "https://open.spotify.com/track/1h2xVEoJORqrg71HocgqXd",
-]
+# Get playlist
+playlist = client.get_playlist_info(playlist_url)
 
-client = SpotifyClient()
-results = []
+# Analyze
+analyzer = SpotifyDataAnalyzer()
+analysis = analyzer.analyze_playlist(playlist)
 
-print("Processing tracks...")
-for i, url in enumerate(track_urls, 1):
-    print(f"[{i}/{len(track_urls)}] Processing: {url}")
-    
-    try:
-        track = client.get_track_info(url)
-        results.append({
-            'name': track['name'],
-            'artists': ', '.join([a['name'] for a in track['artists']]),
-            'album': track['album']['name'],
-            'duration_ms': track['duration_ms'],
-            'preview_url': track.get('preview_url', '')
-        })
-        print(f"  ✓ {track['name']} - {results[-1]['artists']}")
-    except Exception as e:
-        print(f"  ✗ Error: {e}")
-        results.append({'url': url, 'error': str(e)})
-    
-    # Be nice to Spotify's servers
-    time.sleep(0.5)
+# Display insights
+print(f"\n📊 Playlist Analysis: {playlist['name']}")
+print(f"{'='*50}")
 
-# Save to CSV
-with open('tracks.csv', 'w', newline='', encoding='utf-8') as f:
-    writer = csv.DictWriter(f, fieldnames=['name', 'artists', 'album', 'duration_ms', 'preview_url'])
-    writer.writeheader()
-    writer.writerows(results)
+print(f"\n📈 Basic Statistics:")
+print(f"Total tracks: {analysis['basic_stats']['total_tracks']}")
+print(f"Total duration: {analysis['basic_stats']['total_duration_formatted']}")
+print(f"Average track duration: {analysis['basic_stats']['average_track_duration_formatted']}")
 
-print(f"\nProcessed {len(results)} tracks. Results saved to tracks.csv")
-client.close()
+print(f"\n🎤 Top Artists:")
+for artist, count in analysis['artist_stats']['top_artists'][:5]:
+    print(f"{artist}: {count} tracks")
+
+print(f"\n📅 Release Years:")
+years = analysis['temporal_stats']['release_year_distribution']
+for year in sorted(years.keys(), reverse=True)[:5]:
+    print(f"{year}: {years[year]} tracks")
+
+# Note: Popularity data is not available via web scraping
+# The analyzer's popularity features require data from Spotify's official API
 ```
 
-### Process Artist Discography
+### Compare Multiple Playlists
 
 ```python
-from spotify_scraper import SpotifyClient
-import json
+# Get two playlists to compare
+playlist1 = client.get_playlist_info("https://open.spotify.com/playlist/...")
+playlist2 = client.get_playlist_info("https://open.spotify.com/playlist/...")
 
-def get_artist_discography(client, artist_url):
-    """Get all albums for an artist."""
-    artist = client.get_artist_info(artist_url)
-    
-    discography = {
-        'artist': artist['name'],
-        'artist_id': artist['id'],
-        'albums': [],
-        'singles': [],
-        'compilations': []
-    }
-    
-    # Process different album types
-    for album_type, key in [('albums', 'albums'), ('singles', 'singles'), ('compilations', 'compilations')]:
-        if key in artist:
-            for album in artist[key]:
-                album_data = {
-                    'name': album['name'],
-                    'id': album['id'],
-                    'release_date': album.get('release_date', ''),
-                    'total_tracks': album.get('total_tracks', 0)
-                }
-                discography[album_type].append(album_data)
-    
-    return discography
+# Compare
+comparison = analyzer.compare_playlists(playlist1, playlist2)
 
-# Example usage
-client = SpotifyClient()
-artist_url = "https://open.spotify.com/artist/1dfeR4HaWDbWqFHLkxsg1d"
+print(f"\n🔄 Playlist Comparison")
+print(f"{'='*50}")
+print(f"Comparing: '{comparison['playlist1_name']}' vs '{comparison['playlist2_name']}'")
 
-print("Fetching artist discography...")
-discography = get_artist_discography(client, artist_url)
+print(f"\n📊 Track Statistics:")
+print(f"Playlist 1: {comparison['track_comparison']['playlist1_total']} tracks")
+print(f"Playlist 2: {comparison['track_comparison']['playlist2_total']} tracks")
+print(f"Common tracks: {comparison['track_comparison']['common_tracks']}")
+print(f"Similarity: {comparison['track_comparison']['similarity_percentage']:.1f}%")
 
-print(f"\nDiscography for {discography['artist']}:")
-print(f"Albums: {len(discography['albums'])}")
-print(f"Singles: {len(discography['singles'])}")
-print(f"Compilations: {len(discography['compilations'])}")
-
-# Save to JSON
-with open(f"{discography['artist']}_discography.json", 'w', encoding='utf-8') as f:
-    json.dump(discography, f, indent=2, ensure_ascii=False)
-
-client.close()
-```
-
-## Error Handling
-
-### Comprehensive Error Handling
-
-```python
-from spotify_scraper import SpotifyClient
-from spotify_scraper.core.exceptions import (
-    URLError, ScrapingError, AuthenticationError, MediaError
-)
-import logging
-
-# Set up logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
-def safe_extract(client, url):
-    """Safely extract information with comprehensive error handling."""
-    try:
-        # Validate URL first
-        if not url.startswith(('https://open.spotify.com', 'spotify:')):
-            raise URLError(f"Invalid URL format: {url}")
-        
-        # Extract information
-        info = client.get_all_info(url)
-        
-        # Check for API errors
-        if 'error' in info:
-            raise ScrapingError(f"API Error: {info['error']}")
-        
-        logger.info(f"Successfully extracted: {info['name']}")
-        return info
-        
-    except URLError as e:
-        logger.error(f"URL Error: {e}")
-        return {'error': 'invalid_url', 'message': str(e)}
-        
-    except ScrapingError as e:
-        logger.error(f"Scraping Error: {e}")
-        return {'error': 'scraping_failed', 'message': str(e)}
-        
-    except AuthenticationError as e:
-        logger.error(f"Authentication Error: {e}")
-        return {'error': 'auth_required', 'message': str(e)}
-        
-    except Exception as e:
-        logger.error(f"Unexpected error: {e}", exc_info=True)
-        return {'error': 'unknown', 'message': str(e)}
-
-# Example usage
-client = SpotifyClient()
-
-test_urls = [
-    "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6",  # Valid
-    "https://open.spotify.com/invalid/123",  # Invalid
-    "not_a_url",  # Invalid format
-]
-
-for url in test_urls:
-    print(f"\nProcessing: {url}")
-    result = safe_extract(client, url)
-    
-    if 'error' in result:
-        print(f"  Failed: {result['message']}")
-    else:
-        print(f"  Success: {result.get('name', 'Unknown')}")
-
-client.close()
+print(f"\n🎤 Artist Overlap:")
+print(f"Common artists: {comparison['artist_comparison']['common_artists']}")
+print(f"Top shared artists: {', '.join(comparison['artist_comparison']['common_artist_names'][:5])}")
 ```
 
 ## Media Downloads
 
-### Download Album Covers
+### Download All Album Covers from Playlist
 
 ```python
-from spotify_scraper import SpotifyClient
-from pathlib import Path
+# Download unique album covers from a playlist
+playlist_url = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
 
-def download_album_covers(album_urls, output_dir="album_covers"):
-    """Download covers for multiple albums."""
-    # Create output directory
-    output_path = Path(output_dir)
-    output_path.mkdir(exist_ok=True)
-    
-    client = SpotifyClient()
-    downloaded = []
-    
-    for url in album_urls:
+bulk = SpotifyBulkOperations()
+downloaded = bulk.download_playlist_covers(
+    playlist_url,
+    output_dir="playlist_covers/",
+    size_preference="large"
+)
+
+print(f"Downloaded {len(downloaded)} unique album covers")
+```
+
+### Batch Download with Progress
+
+```python
+from tqdm import tqdm
+
+# URLs to process
+track_urls = [
+    "https://open.spotify.com/track/...",
+    # ... more URLs
+]
+
+# Download with progress bar
+downloaded_files = []
+
+with tqdm(total=len(track_urls), desc="Downloading") as pbar:
+    for url in track_urls:
         try:
-            # Get album info
-            album = client.get_album_info(url)
-            album_name = album['name'].replace('/', '_')  # Safe filename
+            # Download preview
+            preview_path = client.download_preview_mp3(
+                url, 
+                output_dir="previews/"
+            )
             
             # Download cover
             cover_path = client.download_cover(
                 url,
-                path=str(output_path),
-                filename=f"{album_name}_cover"
+                output_dir="covers/"
             )
             
-            if cover_path:
-                downloaded.append({
-                    'album': album['name'],
-                    'artist': album['artists'][0]['name'],
-                    'path': cover_path
-                })
-                print(f"✓ Downloaded: {album['name']}")
+            downloaded_files.append({
+                "url": url,
+                "preview": preview_path,
+                "cover": cover_path
+            })
             
         except Exception as e:
-            print(f"✗ Failed: {url} - {e}")
-    
-    client.close()
-    return downloaded
+            print(f"\nError with {url}: {e}")
+        
+        pbar.update(1)
 
-# Example usage
-album_urls = [
-    "https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv",
-    "https://open.spotify.com/album/6dVIqQ8qmQ5GBnJ9shOYGE",
-]
-
-covers = download_album_covers(album_urls)
-print(f"\nDownloaded {len(covers)} album covers")
+print(f"\nSuccessfully downloaded {len(downloaded_files)} items")
 ```
 
-### Download Track Previews with Metadata
+## Error Handling
+
+### Robust Processing with Retry Logic
 
 ```python
-from spotify_scraper import SpotifyClient
-from pathlib import Path
-import json
+from spotify_scraper.core.exceptions import NetworkError, SpotifyScraperError
+import time
 
-def download_track_preview_with_metadata(track_url, output_dir="previews"):
-    """Download preview MP3 and save metadata."""
-    output_path = Path(output_dir)
-    output_path.mkdir(exist_ok=True)
-    
-    client = SpotifyClient()
-    
+def get_track_with_retry(client, url, max_retries=3):
+    """Get track info with automatic retry on failure."""
+    for attempt in range(max_retries):
+        try:
+            return client.get_track_info(url)
+        except NetworkError as e:
+            if attempt < max_retries - 1:
+                wait_time = 2 ** attempt  # Exponential backoff
+                print(f"Network error, retrying in {wait_time}s...")
+                time.sleep(wait_time)
+            else:
+                raise
+        except SpotifyScraperError as e:
+            print(f"Failed to get track: {e}")
+            return None
+
+# Use the function
+track = get_track_with_retry(client, track_url)
+if track:
+    print(f"Successfully retrieved: {track['name']}")
+```
+
+### Handle Different Error Types
+
+```python
+from spotify_scraper.core.exceptions import (
+    URLError, NetworkError, ParsingError, 
+    AuthenticationError, MediaError
+)
+
+def safe_process_url(client, url):
+    """Process URL with comprehensive error handling."""
     try:
-        # Get track info
-        track = client.get_track_info(track_url)
+        # Validate URL first
+        if not is_spotify_url(url):
+            print(f"Skipping non-Spotify URL: {url}")
+            return None
         
-        # Create safe filename
-        artist_name = track['artists'][0]['name'].replace('/', '_')
-        track_name = track['name'].replace('/', '_')
-        base_filename = f"{artist_name} - {track_name}"
+        # Get URL type
+        url_type = get_url_type(url)
         
-        # Download preview with cover
-        if track.get('preview_url'):
-            mp3_path = client.download_preview_mp3(
-                track_url,
-                path=str(output_path),
-                with_cover=True
-            )
-            print(f"✓ Downloaded preview: {mp3_path}")
+        # Process based on type
+        if url_type == "track":
+            return client.get_track_info(url)
+        elif url_type == "album":
+            return client.get_album_info(url)
+        elif url_type == "playlist":
+            return client.get_playlist_info(url)
+        elif url_type == "artist":
+            return client.get_artist_info(url)
             
-            # Save metadata
-            metadata = {
-                'track_id': track['id'],
-                'name': track['name'],
-                'artists': [a['name'] for a in track['artists']],
-                'album': track['album']['name'],
-                'duration_ms': track['duration_ms'],
-                'preview_duration_ms': 30000,  # Usually 30 seconds
-                'explicit': track.get('is_explicit', False),
-                'preview_path': mp3_path
+    except URLError:
+        print(f"Invalid Spotify URL format: {url}")
+    except NetworkError as e:
+        print(f"Network error: {e}")
+    except ParsingError:
+        print(f"Failed to parse data from: {url}")
+    except AuthenticationError:
+        print(f"Authentication required for: {url}")
+    except Exception as e:
+        print(f"Unexpected error: {e}")
+    
+    return None
+```
+
+## Advanced Patterns
+
+### Parallel Processing with Threading
+
+```python
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import List, Dict
+
+def process_urls_parallel(urls: List[str], max_workers: int = 5) -> Dict[str, Any]:
+    """Process multiple URLs in parallel."""
+    results = {}
+    
+    with SpotifyClient() as client:
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # Submit all tasks
+            future_to_url = {
+                executor.submit(client.get_track_info, url): url 
+                for url in urls
             }
             
-            metadata_path = output_path / f"{base_filename}.json"
-            with open(metadata_path, 'w', encoding='utf-8') as f:
-                json.dump(metadata, f, indent=2, ensure_ascii=False)
-            
-            print(f"✓ Saved metadata: {metadata_path}")
-            return metadata
-        else:
-            print("✗ No preview available for this track")
-            return None
-            
-    except Exception as e:
-        print(f"✗ Error: {e}")
-        return None
-    finally:
-        client.close()
+            # Process results as they complete
+            for future in as_completed(future_to_url):
+                url = future_to_url[future]
+                try:
+                    data = future.result()
+                    results[url] = {"status": "success", "data": data}
+                except Exception as e:
+                    results[url] = {"status": "error", "error": str(e)}
+    
+    return results
 
-# Example usage
-track_url = "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6"
-metadata = download_track_preview_with_metadata(track_url)
+# Use parallel processing
+urls = ["https://open.spotify.com/track/..." for _ in range(10)]
+results = process_urls_parallel(urls)
+print(f"Processed {len(results)} URLs in parallel")
 ```
 
-## Advanced Use Cases
-
-### Playlist Analyzer
+### Create Spotify URL Archive
 
 ```python
-from spotify_scraper import SpotifyClient
-from collections import Counter
-import statistics
+import sqlite3
+from datetime import datetime
 
-def analyze_playlist(playlist_url):
-    """Analyze a playlist's characteristics."""
-    client = SpotifyClient()
+class SpotifyArchive:
+    """Archive Spotify data in SQLite database."""
     
-    try:
-        playlist = client.get_playlist_info(playlist_url)
+    def __init__(self, db_path: str = "spotify_archive.db"):
+        self.conn = sqlite3.connect(db_path)
+        self.create_tables()
+    
+    def create_tables(self):
+        """Create database tables."""
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS tracks (
+                id TEXT PRIMARY KEY,
+                name TEXT,
+                artists TEXT,
+                album TEXT,
+                duration_ms INTEGER,
+                popularity INTEGER,
+                data JSON,
+                archived_at TIMESTAMP
+            )
+        """)
+        self.conn.commit()
+    
+    def archive_track(self, track_data: Dict[str, Any]):
+        """Archive track data."""
+        self.conn.execute("""
+            INSERT OR REPLACE INTO tracks 
+            (id, name, artists, album, duration_ms, popularity, data, archived_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            track_data['id'],
+            track_data['name'],
+            ', '.join(a['name'] for a in track_data['artists']),
+            track_data['album']['name'],
+            track_data['duration_ms'],
+            track_data['popularity'],
+            json.dumps(track_data),
+            datetime.now()
+        ))
+        self.conn.commit()
+    
+    def search(self, query: str) -> List[Dict]:
+        """Search archived tracks."""
+        cursor = self.conn.execute("""
+            SELECT * FROM tracks 
+            WHERE name LIKE ? OR artists LIKE ?
+            ORDER BY popularity DESC
+        """, (f"%{query}%", f"%{query}%"))
         
-        # Extract data
-        artists = []
-        albums = []
-        durations = []
-        
-        for item in playlist['tracks']['items']:
-            track = item['track']
-            artists.extend([a['name'] for a in track['artists']])
-            albums.append(track['album']['name'])
-            durations.append(track['duration_ms'])
-        
-        # Analyze
-        analysis = {
-            'name': playlist['name'],
-            'owner': playlist['owner']['display_name'],
-            'total_tracks': len(playlist['tracks']['items']),
-            'total_duration_hours': sum(durations) / 3600000,
-            'avg_track_duration_min': statistics.mean(durations) / 60000,
-            'unique_artists': len(set(artists)),
-            'unique_albums': len(set(albums)),
-            'top_artists': Counter(artists).most_common(10),
-            'top_albums': Counter(albums).most_common(5)
-        }
-        
-        return analysis
-        
-    finally:
-        client.close()
+        return [dict(row) for row in cursor]
 
-# Example usage
-playlist_url = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
-analysis = analyze_playlist(playlist_url)
+# Use the archive
+archive = SpotifyArchive()
+client = SpotifyClient()
 
-print(f"Playlist: {analysis['name']}")
-print(f"Owner: {analysis['owner']}")
-print(f"Total Tracks: {analysis['total_tracks']}")
-print(f"Duration: {analysis['total_duration_hours']:.1f} hours")
-print(f"Average Track Duration: {analysis['avg_track_duration_min']:.1f} minutes")
-print(f"Unique Artists: {analysis['unique_artists']}")
-print(f"Unique Albums: {analysis['unique_albums']}")
+# Archive tracks
+track_urls = ["https://open.spotify.com/track/..."]
+for url in track_urls:
+    track = client.get_track_info(url)
+    archive.archive_track(track)
 
-print("\nTop Artists:")
-for artist, count in analysis['top_artists'][:5]:
-    print(f"  {artist}: {count} tracks")
+# Search archive
+results = archive.search("Daft Punk")
+print(f"Found {len(results)} archived tracks")
 ```
 
-### Track Comparison
+### Generate Playlist Report
 
 ```python
-from spotify_scraper import SpotifyClient
+from datetime import datetime
 
-def compare_tracks(track_urls):
-    """Compare multiple tracks."""
-    client = SpotifyClient()
-    tracks_data = []
+def generate_playlist_report(playlist_url: str, output_file: str = "playlist_report.html"):
+    """Generate comprehensive HTML report for a playlist."""
     
-    try:
-        # Fetch all track data
-        for url in track_urls:
-            track = client.get_track_info(url)
-            tracks_data.append(track)
-        
-        # Compare
-        print("Track Comparison")
-        print("=" * 80)
-        
-        # Basic info
-        for track in tracks_data:
-            artists = ', '.join([a['name'] for a in track['artists']])
-            print(f"\n{track['name']} by {artists}")
-            print(f"  Album: {track['album']['name']}")
-            print(f"  Duration: {track['duration_ms'] / 60000:.2f} min")
-            print(f"  Explicit: {'Yes' if track.get('is_explicit') else 'No'}")
-            print(f"  Preview: {'Available' if track.get('preview_url') else 'Not available'}")
-        
-        # Find longest/shortest
-        sorted_by_duration = sorted(tracks_data, key=lambda x: x['duration_ms'], reverse=True)
-        print(f"\nLongest: {sorted_by_duration[0]['name']} ({sorted_by_duration[0]['duration_ms'] / 60000:.2f} min)")
-        print(f"Shortest: {sorted_by_duration[-1]['name']} ({sorted_by_duration[-1]['duration_ms'] / 60000:.2f} min)")
-        
-    finally:
-        client.close()
-
-# Example usage
-track_urls = [
-    "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6",  # Bohemian Rhapsody
-    "https://open.spotify.com/track/3n3Ppam7vgaVa1iaRUc9Lp",  # Mr. Blue Sky
-    "https://open.spotify.com/track/1h2xVEoJORqrg71HocgqXd",  # Stairway to Heaven
-]
-
-compare_tracks(track_urls)
-```
-
-### Create M3U Playlist
-
-```python
-from spotify_scraper import SpotifyClient
-from pathlib import Path
-
-def create_m3u_from_spotify_playlist(playlist_url, output_file="playlist.m3u"):
-    """Create M3U playlist file from Spotify playlist."""
     client = SpotifyClient()
+    playlist = client.get_playlist_info(playlist_url)
     
-    try:
-        playlist = client.get_playlist_info(playlist_url)
+    analyzer = SpotifyDataAnalyzer()
+    analysis = analyzer.analyze_playlist(playlist)
+    
+    # Generate HTML report
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Playlist Report: {playlist['name']}</title>
+        <style>
+            body {{ font-family: Arial, sans-serif; margin: 20px; }}
+            h1, h2 {{ color: #1db954; }}
+            .stats {{ background: #f0f0f0; padding: 15px; border-radius: 5px; }}
+            table {{ border-collapse: collapse; width: 100%; margin-top: 20px; }}
+            th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
+            th {{ background-color: #1db954; color: white; }}
+        </style>
+    </head>
+    <body>
+        <h1>Playlist Report: {playlist['name']}</h1>
+        <p>Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
         
-        with open(output_file, 'w', encoding='utf-8') as f:
-            # Write extended M3U header
-            f.write("#EXTM3U\n")
-            f.write(f"#PLAYLIST:{playlist['name']}\n\n")
-            
-            for item in playlist['tracks']['items']:
-                track = item['track']
-                artists = ', '.join([a['name'] for a in track['artists']])
-                duration_sec = track['duration_ms'] // 1000
-                
-                # Write track info
-                f.write(f"#EXTINF:{duration_sec},{artists} - {track['name']}\n")
-                
-                # Write preview URL if available
-                if track.get('preview_url'):
-                    f.write(f"{track['preview_url']}\n")
-                else:
-                    f.write(f"# No preview available\n")
-                
-                f.write("\n")
+        <div class="stats">
+            <h2>Overview</h2>
+            <p><strong>Owner:</strong> {playlist['owner']['name']}</p>
+            <p><strong>Total Tracks:</strong> {analysis['basic_stats']['total_tracks']}</p>
+            <p><strong>Total Duration:</strong> {analysis['basic_stats']['total_duration_formatted']}</p>
+            <p><strong>Average Popularity:</strong> {analysis['basic_stats']['average_popularity']:.1f}/100</p>
+        </div>
         
-        print(f"Created M3U playlist: {output_file}")
-        print(f"Total tracks: {len(playlist['tracks']['items'])}")
+        <h2>Top Artists</h2>
+        <table>
+            <tr><th>Artist</th><th>Track Count</th></tr>
+            {"".join(f"<tr><td>{artist}</td><td>{count}</td></tr>" 
+                     for artist, count in analysis['artist_stats']['top_artists'][:10])}
+        </table>
         
-    finally:
-        client.close()
+        <h2>Track List</h2>
+        <table>
+            <tr><th>#</th><th>Title</th><th>Artist(s)</th><th>Album</th><th>Duration</th></tr>
+            {"".join(f'''<tr>
+                <td>{i}</td>
+                <td>{item['track']['name']}</td>
+                <td>{', '.join(a['name'] for a in item['track']['artists'])}</td>
+                <td>{item['track']['album']['name']}</td>
+                <td>{item['track']['duration_ms'] // 60000}:{(item['track']['duration_ms'] % 60000) // 1000:02d}</td>
+            </tr>''' for i, item in enumerate(playlist['tracks'], 1))}
+        </table>
+    </body>
+    </html>
+    """
+    
+    with open(output_file, 'w', encoding='utf-8') as f:
+        f.write(html)
+    
+    print(f"Report generated: {output_file}")
+    client.close()
 
-# Example usage
-playlist_url = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
-create_m3u_from_spotify_playlist(playlist_url, "top_hits.m3u")
+# Generate report
+generate_playlist_report("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
 ```
 
-## CLI Examples
+## Tips & Best Practices
 
-### Command Line Usage
+1. **Always close clients** when done or use context managers
+2. **Handle errors gracefully** - Network issues are common
+3. **Respect rate limits** - Add delays for bulk operations
+4. **Cache results** when possible to avoid redundant requests
+5. **Use appropriate browser** - `requests` for most cases, `selenium` for dynamic content
+6. **Process in batches** for large datasets
+7. **Validate URLs** before processing
+8. **Log operations** for debugging and monitoring
 
-```bash
-# Get track information
-spotify-scraper track https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6
+## See Also
 
-# Get album information with JSON output
-spotify-scraper album https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv --format json
-
-# Get artist information
-spotify-scraper artist https://open.spotify.com/artist/1dfeR4HaWDbWqFHLkxsg1d
-
-# Get playlist information
-spotify-scraper playlist https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
-
-# Download track preview
-spotify-scraper download track https://open.spotify.com/track/... --output-dir ./previews
-
-# Download album cover
-spotify-scraper download album https://open.spotify.com/album/... --output-dir ./covers
-
-# Batch process from file
-spotify-scraper batch tracks.txt --output results.json
-
-# With authentication for lyrics
-spotify-scraper track https://open.spotify.com/track/... --cookie-file cookies.txt --with-lyrics
-```
-
-### Shell Script Example
-
-```bash
-#!/bin/bash
-# Download previews for a playlist
-
-PLAYLIST_URL="https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
-OUTPUT_DIR="playlist_previews"
-
-# Create output directory
-mkdir -p "$OUTPUT_DIR"
-
-# Get playlist tracks
-echo "Fetching playlist tracks..."
-spotify-scraper playlist "$PLAYLIST_URL" --format json > playlist.json
-
-# Extract track URLs using jq
-TRACK_URLS=$(jq -r '.tracks.items[].track.external_urls.spotify' playlist.json)
-
-# Download each preview
-echo "Downloading previews..."
-for url in $TRACK_URLS; do
-    echo "Processing: $url"
-    spotify-scraper download track "$url" --output-dir "$OUTPUT_DIR" || echo "Failed: $url"
-    sleep 1  # Be nice to the server
-done
-
-echo "Done! Downloaded to $OUTPUT_DIR"
-```
-
-## Performance Tips
-
-1. **Use connection pooling for batch operations:**
-   ```python
-   client = SpotifyClient()
-   # Process multiple URLs with same client
-   for url in urls:
-       # ...
-   client.close()  # Close once at the end
-   ```
-
-2. **Add delays between requests:**
-   ```python
-   import time
-   time.sleep(0.5)  # 500ms delay
-   ```
-
-3. **Use browser_type="requests" for better performance:**
-   ```python
-   client = SpotifyClient(browser_type="requests")
-   ```
-
-4. **Cache results when possible:**
-   ```python
-   from functools import lru_cache
-   
-   @lru_cache(maxsize=100)
-   def get_cached_track(url):
-       return client.get_track_info(url)
-   ```
-
-5. **Handle rate limiting gracefully:**
-   ```python
-   import time
-   from random import uniform
-   
-   def respectful_fetch(urls):
-       for url in urls:
-           try:
-               yield client.get_track_info(url)
-               time.sleep(uniform(0.5, 1.5))  # Random delay
-           except Exception as e:
-               if "rate" in str(e).lower():
-                   time.sleep(30)  # Back off on rate limit
-               else:
-                   raise
-   ```
+- [API Reference](API-Reference.md) - Complete API documentation
+- [Quick Start](Quick-Start.md) - Getting started guide
+- [FAQ](FAQ.md) - Common questions and issues
