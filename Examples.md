@@ -31,7 +31,6 @@ print(f"Track: {track['name']}")
 print(f"Artist: {', '.join([a['name'] for a in track['artists']])}")
 print(f"Album: {track['album']['name']}")
 print(f"Duration: {track['duration_ms'] / 60000:.2f} minutes")
-print(f"Popularity: {track['popularity']}/100")
 print(f"Preview URL: {track.get('preview_url', 'Not available')}")
 
 # Clean up
@@ -212,7 +211,6 @@ for i, url in enumerate(track_urls, 1):
             'artists': ', '.join([a['name'] for a in track['artists']]),
             'album': track['album']['name'],
             'duration_ms': track['duration_ms'],
-            'popularity': track['popularity'],
             'preview_url': track.get('preview_url', '')
         })
         print(f"  ✓ {track['name']} - {results[-1]['artists']}")
@@ -225,7 +223,7 @@ for i, url in enumerate(track_urls, 1):
 
 # Save to CSV
 with open('tracks.csv', 'w', newline='', encoding='utf-8') as f:
-    writer = csv.DictWriter(f, fieldnames=['name', 'artists', 'album', 'duration_ms', 'popularity', 'preview_url'])
+    writer = csv.DictWriter(f, fieldnames=['name', 'artists', 'album', 'duration_ms', 'preview_url'])
     writer.writeheader()
     writer.writerows(results)
 
@@ -447,8 +445,7 @@ def download_track_preview_with_metadata(track_url, output_dir="previews"):
                 'album': track['album']['name'],
                 'duration_ms': track['duration_ms'],
                 'preview_duration_ms': 30000,  # Usually 30 seconds
-                'popularity': track['popularity'],
-                'explicit': track.get('explicit', False),
+                'explicit': track.get('is_explicit', False),
                 'preview_path': mp3_path
             }
             
@@ -493,14 +490,12 @@ def analyze_playlist(playlist_url):
         artists = []
         albums = []
         durations = []
-        popularities = []
         
         for item in playlist['tracks']['items']:
             track = item['track']
             artists.extend([a['name'] for a in track['artists']])
             albums.append(track['album']['name'])
             durations.append(track['duration_ms'])
-            popularities.append(track.get('popularity', 0))
         
         # Analyze
         analysis = {
@@ -509,7 +504,6 @@ def analyze_playlist(playlist_url):
             'total_tracks': len(playlist['tracks']['items']),
             'total_duration_hours': sum(durations) / 3600000,
             'avg_track_duration_min': statistics.mean(durations) / 60000,
-            'avg_popularity': statistics.mean(popularities) if popularities else 0,
             'unique_artists': len(set(artists)),
             'unique_albums': len(set(albums)),
             'top_artists': Counter(artists).most_common(10),
@@ -530,7 +524,6 @@ print(f"Owner: {analysis['owner']}")
 print(f"Total Tracks: {analysis['total_tracks']}")
 print(f"Duration: {analysis['total_duration_hours']:.1f} hours")
 print(f"Average Track Duration: {analysis['avg_track_duration_min']:.1f} minutes")
-print(f"Average Popularity: {analysis['avg_popularity']:.0f}/100")
 print(f"Unique Artists: {analysis['unique_artists']}")
 print(f"Unique Albums: {analysis['unique_albums']}")
 
@@ -565,14 +558,8 @@ def compare_tracks(track_urls):
             print(f"\n{track['name']} by {artists}")
             print(f"  Album: {track['album']['name']}")
             print(f"  Duration: {track['duration_ms'] / 60000:.2f} min")
-            print(f"  Popularity: {track['popularity']}/100")
-            print(f"  Explicit: {'Yes' if track.get('explicit') else 'No'}")
+            print(f"  Explicit: {'Yes' if track.get('is_explicit') else 'No'}")
             print(f"  Preview: {'Available' if track.get('preview_url') else 'Not available'}")
-        
-        # Find most/least popular
-        sorted_by_popularity = sorted(tracks_data, key=lambda x: x['popularity'], reverse=True)
-        print(f"\nMost Popular: {sorted_by_popularity[0]['name']} ({sorted_by_popularity[0]['popularity']}/100)")
-        print(f"Least Popular: {sorted_by_popularity[-1]['name']} ({sorted_by_popularity[-1]['popularity']}/100)")
         
         # Find longest/shortest
         sorted_by_duration = sorted(tracks_data, key=lambda x: x['duration_ms'], reverse=True)
