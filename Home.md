@@ -1,76 +1,118 @@
-# SpotifyScraper Wiki
+# Welcome to SpotifyScraper
 
-## Overview
+**Extract Spotify data without the official API**. Access tracks, albums, artists, and playlists - no authentication required.
 
-SpotifyScraper is a powerful Python library for extracting data from Spotify's web player. Built for speed and reliability, it provides a clean API for accessing track, album, artist, and playlist information without requiring Spotify API credentials.
+## What is SpotifyScraper?
 
-### Key Features
+SpotifyScraper is a Python library that allows you to extract data from Spotify's web player without using the official API. It provides a simple, intuitive interface for accessing track metadata, album information, artist profiles, and playlist contents.
 
-- 🚀 **Fast and Efficient**: Uses optimized web scraping techniques for quick data extraction
-- 🔐 **No API Key Required**: Works without Spotify Developer credentials
-- 📊 **Comprehensive Data**: Extract detailed metadata, lyrics, and media files
-- 🎵 **Media Downloads**: Download preview MP3s and cover images
-- 🌐 **Flexible Browser Backends**: Choose between lightweight requests or full Selenium support
-- 🔧 **Modern Python**: Type hints, async support, and clean API design
-- 📦 **Easy Installation**: Available on PyPI with minimal dependencies
+## Key Features
+
+- 🔓 **No API Key Required** - Start extracting data immediately
+- 🚀 **Fast & Lightweight** - Optimized for speed and minimal dependencies  
+- 📊 **Complete Metadata** - Get all available track, album, artist details
+- 💿 **Media Downloads** - Download cover art and preview clips
+- 🔄 **Bulk Operations** - Process multiple URLs efficiently
+- 🛡️ **Robust & Reliable** - Comprehensive error handling and retries
 
 ## Quick Example
 
 ```python
 from spotify_scraper import SpotifyClient
 
-# Create a client
+# Initialize client
 client = SpotifyClient()
 
-# Extract track information
-track = client.get_track_info("https://open.spotify.com/track/...")
-print(f"{track['name']} by {track['artists'][0]['name']}")
+# Get track info
+track = client.get_track_info("https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh")
+print(f"{track.get('name', 'Unknown')} by {(track.get('artists', [{}])[0].get('name', 'Unknown') if track.get('artists') else 'Unknown')}")
+# Output: One More Time by Daft Punk
 
-# Download preview and cover
-client.download_preview_mp3(track_url, path="previews/")
-client.download_cover(track_url, path="covers/")
+# Download cover art
+cover_path = client.download_cover("https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh")
+print(f"Cover saved to: {cover_path}")
+
+client.close()
 ```
+
+## Navigation
+
+### Getting Started
+- [Installation](Installation) - How to install SpotifyScraper
+- [Quick Start](Quick-Start) - Get up and running quickly
+- [Examples](Examples) - Common use cases and code samples
+
+### API Documentation
+- [API Reference](API-Reference) - Complete API documentation
+- [CLI Usage](CLI-Usage) - Command-line interface guide
+- [Configuration](Configuration) - Advanced configuration options
+
+### Resources
+- [FAQ](FAQ) - Frequently asked questions
+- [Troubleshooting](Troubleshooting) - Common issues and solutions
+- [Contributing](Contributing) - How to contribute to the project
+
+## Why Choose SpotifyScraper?
+
+| Feature | SpotifyScraper | Official API |
+|---------|---------------|--------------|
+| API Key Required | ❌ No | ✅ Yes |
+| Rate Limits | ❌ No | ✅ Yes |
+| Download Previews | ✅ Yes | ❌ No |
+| Download Covers | ✅ Yes | ⚠️ Limited |
+| Setup Complexity | Simple | Complex |
+| Authentication | Optional | Required |
 
 ## Supported Data Types
 
-- **Tracks**: Name, artists, album, duration, preview URL, lyrics (with auth)
-- **Albums**: Track listing, release date, label, cover art
-- **Artists**: Biography, top tracks, discography, monthly listeners
-- **Playlists**: Track list, description, owner, collaborative status
+### 🎵 Tracks
+- Track name, ID, URI
+- Artists (with IDs and URIs)
+- Album information
+- Preview URL (30-second MP3)
+- Lyrics (with authentication)
 
-## Requirements
+### 💿 Albums
+- Album name, ID, URI
+- All tracks with metadata
+- Cover art in multiple sizes
+- Total tracks and duration
 
-- Python 3.8+
-- Works on Windows, macOS, Linux, BSD
-- Internet connection
+### 👤 Artists
+- Artist name, ID, URI
+- Top tracks
+- Monthly listeners
+- Follower count
 
-## Documentation
+### 📋 Playlists
+- Playlist name and description
+- All tracks with metadata
+- Owner information
+- Follower count
+- Collaborative status
 
-- [Installation Guide](Installation)
-- [Quick Start](Quick-Start)
-- [API Reference](API-Reference)
-- [Examples](Examples)
-- [FAQ](FAQ)
+## Installation
 
-## Why SpotifyScraper?
+```bash
+# Basic installation
+pip install spotifyscraper
 
-Unlike the official Spotify API, SpotifyScraper:
-- Requires no registration or API keys
-- Has no rate limits or quotas
-- Can download preview MP3s and cover images
-- Provides a simpler, more intuitive API
-- Works with any Spotify URL format
+# With all features
+pip install spotifyscraper[all]
+```
+
+See the [Installation Guide](Installation) for more options.
+
+## Community
+
+- 🐛 [Report Issues](https://github.com/AliAkhtari78/SpotifyScraper/issues)
+- 💬 [Join Discussions](https://github.com/AliAkhtari78/SpotifyScraper/discussions)
+- ⭐ [Star on GitHub](https://github.com/AliAkhtari78/SpotifyScraper)
 
 ## License
 
-SpotifyScraper is released under the MIT License. See [LICENSE](https://github.com/AliAkhtari78/SpotifyScraper/blob/master/LICENSE) for details.
-
-## Support
-
-- **Issues**: [GitHub Issues](https://github.com/AliAkhtari78/SpotifyScraper/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/AliAkhtari78/SpotifyScraper/discussions)
-- **Documentation**: [Read the Docs](https://spotifyscraper.readthedocs.io/)
+SpotifyScraper is released under the [MIT License](https://github.com/AliAkhtari78/SpotifyScraper/blob/master/LICENSE).
 
 ---
 
-*SpotifyScraper v2.0.0 - Last updated: May 2025*
+**Current Version:** v2.0.19 | **Last Updated:** May 2025
